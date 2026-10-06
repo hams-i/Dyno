@@ -1,4 +1,4 @@
-# Dyno Island
+# Dyno
 
 A macOS Dynamic Island–style companion that lives in the notch: Now Playing, clipboard history, a timer, and a counter — with smooth morph animations between the compact island and the expanded panel.
 
@@ -15,10 +15,14 @@ A macOS Dynamic Island–style companion that lives in the notch: Now Playing, c
 ## Features
 
 - **Now Playing** — artwork, transport controls, ±10s skip, and timeline scrubbing
-- **Clipboard** — persistent history for text, links, images, and files
+- **Clipboard** — unlimited persistent history; star items into a separate pinned section at the top; delete individual items with the bottom-right trash button
+- **Box** — retain files, folders, images, links, and text with their original names and file previews; drag them to Finder or Desktop later
+- **Larger lists** — the bottom-right corner expands Clipboard, Tasks, and Box by 300 px; leaving the tab resets its height
 - **Timer & Counter** — dock to the island with play/pause or +1; expand again with the chevron
-- **Liquid tabs** — two-finger swipe between pages with a proportional indicator
-- **Notch-locked panel** — stays with the notch across Spaces; follows the screen you click on
+- **Hide / Show** — centered shrink and reveal animations from Timer/Counter or the menu bar
+- **Liquid tabs** — horizontal two-finger swipes between pages; vertical scroll locks its axis through momentum
+- **Audible waveform** — follows actual system audio and stops on mute or silence; requires macOS system audio access
+- **Notch-locked panel** — stays centered across Spaces; follows Mission Control upward in proportion to its transition
 - **Launch at login** and bilingual UI (English / Turkish)
 
 ### Now Playing
@@ -56,7 +60,19 @@ Release app into `dist/`:
 ./build.sh
 ```
 
-Output: `dist/DynoIsland.app`
+Output: `dist/Dyno.app`
+
+Package a signed Release copy into `dist/` and onto Desktop:
+
+```sh
+./Scripts/package-app.sh
+```
+
+Regression checks (isolated temporary storage and private pasteboards):
+
+```sh
+./Scripts/check-regressions.sh
+```
 
 Debug build from the command line:
 
@@ -67,7 +83,7 @@ xcodebuild -project DynoIsland.xcodeproj \
   -derivedDataPath .build/DerivedData \
   -destination 'platform=macOS' \
   build
-open .build/DerivedData/Build/Products/Debug/DynoIsland.app
+open .build/DerivedData/Build/Products/Debug/Dyno.app
 ```
 
 Rebuild the MediaRemote Adapter vendor package if needed:
@@ -78,13 +94,13 @@ Rebuild the MediaRemote Adapter vendor package if needed:
 
 ## Technical note
 
-macOS 15.4+ blocks direct MediaRemote access from third-party apps (`Operation not permitted`). Dyno Island reads Now Playing through [mediaremote-adapter](https://github.com/ungive/mediaremote-adapter) via a `/usr/bin/perl` helper. Suitable for personal/local use; not Mac App Store–ready.
+macOS 15.4+ blocks direct MediaRemote access from third-party apps (`Operation not permitted`). Dyno reads Now Playing through [mediaremote-adapter](https://github.com/ungive/mediaremote-adapter) via a `/usr/bin/perl` helper. Suitable for personal/local use; not Mac App Store–ready.
 
 Quit from the Dyno menu bar icon when you’re done.
 
 ---
 
-# Dyno Island (Türkçe)
+# Dyno (Türkçe)
 
 Mac çentiğinde yaşayan Dynamic Island tarzı bir yardımcı: Şimdi Çalıyor, pano geçmişi, zamanlayıcı ve sayaç. Ada ile geniş panel arasında yumuşak morph animasyonları vardır.
 
@@ -101,10 +117,14 @@ Mac çentiğinde yaşayan Dynamic Island tarzı bir yardımcı: Şimdi Çalıyor
 ## Özellikler
 
 - **Şimdi Çalıyor** — kapak, oynatma kontrolleri, ±10 sn ve zaman çizelgesi
-- **Pano** — metin, bağlantı, görsel ve dosyalar için kalıcı geçmiş
+- **Pano** — sınırsız kalıcı geçmiş; yıldızlanan öğeler en üstteki Sabitlenenler bölümünde; kartın sağ altındaki çöp kutusu tek öğeyi siler
+- **Box** — özgün isim ve dosya önizlemesiyle dosya, klasör, görsel, bağlantı ve metin tutucu; sonra Finder’a veya masaüstüne sürükle
+- **Büyük listeler** — Pano, Görevler ve Box sağ alt köşeden 300 px büyür; sekme değişiminde sıfırlanır
 - **Zamanlayıcı & Sayaç** — yukarı ok ile adaya sabitle; play/pause veya +1; aşağı ok ile yeniden genişlet
-- **Liquid sekmeler** — iki parmakla sayfa kaydırma, orantılı gösterge
-- **Çentiğe kilitli panel** — Spaces geçişlerinde çentikle kalır; tıkladığınız ekrana kayarak geçer
+- **Gizle / Göster** — Zamanlayıcı/Sayaç veya menüden, merkeze küçülme ve yeniden büyüme animasyonu
+- **Liquid sekmeler** — yatay iki parmak hareketiyle sayfa kaydırma; dikey scroll boyunca eksen kilidi
+- **Ses dalgası** — gerçek sistem sesiyle hareket eder; mute ve sessizlikte durur, macOS sistem sesi izni gerekir
+- **Çentiğe kilitli panel** — Spaces geçişlerinde merkezde kalır; Mission Control ile orantılı yukarı kayar
 - **Sistem açılışında başlat** ve iki dilli arayüz (Türkçe / İngilizce)
 
 ### Şimdi Çalıyor
@@ -142,7 +162,7 @@ Release çıktısı `dist/` altına:
 ./build.sh
 ```
 
-Çıktı: `dist/DynoIsland.app`
+Çıktı: `dist/Dyno.app`
 
 Komut satırından Debug:
 
@@ -153,7 +173,7 @@ xcodebuild -project DynoIsland.xcodeproj \
   -derivedDataPath .build/DerivedData \
   -destination 'platform=macOS' \
   build
-open .build/DerivedData/Build/Products/Debug/DynoIsland.app
+open .build/DerivedData/Build/Products/Debug/Dyno.app
 ```
 
 MediaRemote Adapter paketini yenilemek için:
@@ -164,6 +184,6 @@ MediaRemote Adapter paketini yenilemek için:
 
 ## Teknik not
 
-macOS 15.4+ üçüncü parti uygulamaların MediaRemote private API’sine doğrudan erişimini engeller (`Operation not permitted`). Dyno Island, “Şimdi Çalıyor” bilgisini [mediaremote-adapter](https://github.com/ungive/mediaremote-adapter) üzerinden `/usr/bin/perl` yardımcı süreciyle okur. Kişisel/yerel kullanım için uygundur; Mac App Store dağıtımına uygun değildir.
+macOS 15.4+ üçüncü parti uygulamaların MediaRemote private API’sine doğrudan erişimini engeller (`Operation not permitted`). Dyno, “Şimdi Çalıyor” bilgisini [mediaremote-adapter](https://github.com/ungive/mediaremote-adapter) üzerinden `/usr/bin/perl` yardımcı süreciyle okur. Kişisel/yerel kullanım için uygundur; Mac App Store dağıtımına uygun değildir.
 
 İşiniz bitince menü çubuğundaki Dyno ikonundan **Çıkış Yap** ile kapatabilirsiniz.

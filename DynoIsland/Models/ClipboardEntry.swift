@@ -35,6 +35,8 @@ struct ClipboardEntry: Identifiable, Codable, Equatable {
     let text: String?
     let filePaths: [String]
     let imageData: Data?
+    var pinnedAt: Date?
+    var isPinned: Bool { pinnedAt != nil }
 
     init(
         id: UUID = UUID(),
@@ -44,7 +46,8 @@ struct ClipboardEntry: Identifiable, Codable, Equatable {
         detail: String = "",
         text: String? = nil,
         filePaths: [String] = [],
-        imageData: Data? = nil
+        imageData: Data? = nil,
+        pinnedAt: Date? = nil
     ) {
         self.id = id
         self.createdAt = createdAt
@@ -54,6 +57,7 @@ struct ClipboardEntry: Identifiable, Codable, Equatable {
         self.text = text
         self.filePaths = filePaths
         self.imageData = imageData
+        self.pinnedAt = pinnedAt
     }
 
     var image: NSImage? {

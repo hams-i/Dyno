@@ -81,6 +81,7 @@ struct VoiceChartsView: View {
 struct IslandAccentLayer: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject var media: NowPlayingService
+    @ObservedObject var audio: AudioActivityService
     let panelSize: CGSize
     let progress: CGFloat
 
@@ -118,7 +119,7 @@ struct IslandAccentLayer: View {
 
     private var showsVoiceCharts: Bool {
         switch model.selectedTab {
-        case .media, .clipboard: true
+        case .media, .clipboard, .box: true
         case .tasks, .timer, .counter: false
         }
     }
@@ -127,7 +128,7 @@ struct IslandAccentLayer: View {
         if model.selectedTab == .clipboard {
             return true
         }
-        return media.snapshot.isPlaying && media.snapshot.hasMedia
+        return audio.isAudible
     }
 
     private func trailingCenterX(itemWidth: CGFloat, inset: CGFloat) -> CGFloat {

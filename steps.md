@@ -1,5 +1,33 @@
 # Steps
 
+## 2026-10-06 — Dyno adı, pano kartında silme · 1.3.1
+
+1. Uygulama, paket, menü ve bilgi ekranı adı Dyno. Bundle kimliği ve kalıcı veri konumu korunur.
+2. Her pano kartının sağ altında çöp kutusu; yalnızca o öğeyi siler. Sabitlenen kartlarda da geçerlidir.
+3. Paketleme Dyno.app üretir; önceki DynoIsland.app paketini değiştirir.
+
+## 2026-10-05 — Sabitlenen pano, Box önizleme, animasyonlar · 1.3.0
+
+1. Pano kartlarında yıldız; Sabitlenenler en üstte ve separatörle ayrılır. Sabitleme kalıcıdır.
+2. Pano ve Box içeriklerinde yatay swipe açık; dikey scroll ve momentum boyunca eksen kilidi.
+3. Pano, Görevler ve Box sağ alt köşeden +300 px; sekmeden çıkınca sıfırlanır.
+4. Menü Göster/Gizle; menü ve Timer/Sayaç `<` aynı merkezde küçülme/büyüme animasyonunu kullanır.
+5. Box özgün isimleri korur; görsel ve belgeler Quick Look önizlemesiyle, klasörler kendi ikonuyla gösterilir.
+6. Ses dalgası aktif çıkış cihazının CoreAudio tap seviyesini izler; sessizlik, mute ve sıfır volume durdurur. Ses kaydı yapılmaz.
+7. Ada fiziksel ekran merkezinde; Spaces yatay hareketi etkilemez. Dock masaüstü ölçeğiyle Mission Control yukarı hareketi orantılıdır.
+8. 95 regresyon kontrolü; gerçek pencere büyüme/sıfırlama, Gizle/Göster ve 9 ara Mission Control örneği doğrulandı. Sekme renderları dist/previews altında.
+9. Canlı CoreAudio testinde ses verisi alındı; çıkış mute açıkken dalga kapalı kaldı. Release ve masaüstü paketleri strict kod imzası kontrolünden geçti.
+
+## 2026-10-05 — Pano UX, Box, gizle/göster · 1.2.0
+
+1. Pano içeriğinde yatay sekme geçişi kapalı; başlıkta eksen kilitli swipe korunur.
+2. Pano 48 öğe sınırı kaldırıldı; sağ alt köşe +300 px, sekme değişimi/daralmada sıfırlanır.
+3. Box: çoklu dosya/klasör/görsel/bağlantı/metin bırakma, kalıcı kopya, Finder’a sürükleme, hover silme.
+4. Timer/Sayaç pin sağında `<`; menü `> Göster / < Gizle`. Gizliyken hover/hotkey/Space tekrar açmaz; timer devam eder.
+5. Morph hedefleri değişince yayınlanır: ilk açılışta Timer/Sayaç kontrolleri görünür.
+6. 62 regresyon kontrolü + gerçek pencere boyut/görünürlük kontrolleri + sekme renderları.
+7. Paketleme ikon değişiminden sonra yeniden imzalar; Release dist ve masaüstüne çıkarılır.
+
 ## 2026-08-12 — Commit + landing yayın (Tasks polish)
 
 1. Ada onay butonu, tik zinciri, input accent selection.

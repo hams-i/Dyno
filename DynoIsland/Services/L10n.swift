@@ -51,14 +51,27 @@ enum L10n {
     static var clipboardClearConfirmCancel: String { t("Vazgeç", "Cancel") }
     static var clipboardClearConfirmMessage: String {
         t(
-            "Bu işlem yalnızca Dyno Island geçmişini siler; mevcut panon değişmez.",
-            "This only clears Dyno Island history; your system clipboard stays unchanged."
+            "Bu işlem yalnızca Dyno geçmişini siler; mevcut panon değişmez.",
+            "This only clears Dyno history; your system clipboard stays unchanged."
         )
     }
     static var clipboardClearHelp: String {
         t("Pano geçmişini temizle", "Clear clipboard history")
     }
     static var copyToClipboard: String { t("Panoya kopyala", "Copy to clipboard") }
+    static var clipboardEnlarge: String { t("Panoyu 300 px büyüt", "Enlarge clipboard by 300 px") }
+    static var clipboardShrink: String { t("Panoyu küçült", "Shrink clipboard") }
+    static var enlargeTab: String { t("300 px büyüt", "Enlarge by 300 px") }
+    static var shrinkTab: String { t("Küçült", "Shrink") }
+    static var clipboardPinned: String { t("Sabitlenenler", "Pinned") }
+    static var clipboardPin: String { t("Sabitle", "Pin item") }
+    static var clipboardUnpin: String { t("Sabitlemeyi kaldır", "Unpin item") }
+    static var clipboardDelete: String { t("Geçmişten sil", "Delete from history") }
+    static var boxEmptyTitle: String { t("Öğeleri buraya sürükle", "Drop items here") }
+    static var boxEmptyHint: String { t("Dosya, klasör, görsel veya metin. İstediğinde dışarı sürükle.", "Files, folders, images or text. Drag them out whenever you need.") }
+    static var boxDelete: String { t("Box’tan sil", "Remove from Box") }
+    static var boxImportFailed: String { t("Öğe Box’a eklenemedi", "Could not add item to Box") }
+    static var boxImporting: String { t("Öğeler saklanıyor…", "Saving items…") }
     static var copiedImage: String { t("Kopyalanan görsel", "Copied image") }
     static func fileCount(_ n: Int) -> String {
         t("\(n) dosya", "\(n) files")
@@ -110,11 +123,13 @@ enum L10n {
     static var pin: String { t("Sabitle", "Pin") }
     static var unpin: String { t("Sabitlemeyi kaldır", "Unpin") }
     static var settings: String { t("Ayarlar", "Settings") }
-    static var expandIsland: String { t("Dyno Island’ı genişlet", "Expand Dyno Island") }
+    static var expandIsland: String { t("Dyno’yu genişlet", "Expand Dyno") }
     static var expand: String { t("Genişlet", "Expand") }
 
     // Menu
     static var toggleIsland: String { t("Ada’yı Aç/Kapat", "Toggle Island") }
+    static var showIsland: String { t("Göster", "Show") }
+    static var hideIsland: String { t("Gizle", "Hide") }
     static var quit: String { t("Çıkış Yap", "Quit") }
 
     // Settings
@@ -129,8 +144,8 @@ enum L10n {
     static var launchAtLogin: String { t("Sistem açılışında başlat", "Launch at login") }
     static var launchAtLoginHint: String {
         t(
-            "Mac’e giriş yapınca Dyno Island otomatik açılsın",
-            "Start Dyno Island automatically when you log in"
+            "Mac’e giriş yapınca Dyno otomatik açılsın",
+            "Start Dyno automatically when you log in"
         )
     }
 }

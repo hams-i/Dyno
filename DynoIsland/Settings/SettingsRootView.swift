@@ -194,7 +194,7 @@ private struct InfoSettingsPane: View {
                     .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
 
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("Dyno Island")
+                    Text("Dyno")
                         .font(.system(size: 26, weight: .semibold, design: .rounded))
                     Text(
                         turkish
@@ -211,8 +211,8 @@ private struct InfoSettingsPane: View {
 
             Text(
                 turkish
-                    ? "Dyno Island; şimdi çalıyor, pano geçmişi, görevler, timer ve sayaç özelliklerini Dynamic Island benzeri bir panelde birleştirir. İşaretçi çentiğin üzerindeyken genişler, istediğinizde sabitlenir veya adaya küçülür."
-                    : "Dyno Island brings Now Playing, clipboard history, tasks, a timer, and a counter into a Dynamic Island–style panel. It expands when you hover the notch, pins when you want it to stay, and collapses back into the island."
+                    ? "Dyno; şimdi çalıyor, pano geçmişi, görevler, timer ve sayaç özelliklerini Dynamic Island benzeri bir panelde birleştirir. İşaretçi çentiğin üzerindeyken genişler, istediğinizde sabitlenir veya adaya küçülür."
+                    : "Dyno brings Now Playing, clipboard history, tasks, a timer, and a counter into a Dynamic Island–style panel. It expands when you hover the notch, pins when you want it to stay, and collapses back into the island."
             )
             .font(.system(size: 13))
             .foregroundStyle(.secondary)
@@ -259,8 +259,8 @@ private struct InfoSettingsPane: View {
 
                     Text(
                         turkish
-                            ? "Dyno Island açık kaynaklı bir projedir. Kaynak kodu incelemek, katkıda bulunmak veya sorun bildirmek için GitHub deposunu ziyaret edin."
-                            : "Dyno Island is an open-source project. Visit the GitHub repository to explore the code, contribute, or report issues."
+                            ? "Dyno açık kaynaklı bir projedir. Kaynak kodu incelemek, katkıda bulunmak veya sorun bildirmek için GitHub deposunu ziyaret edin."
+                            : "Dyno is an open-source project. Visit the GitHub repository to explore the code, contribute, or report issues."
                     )
                     .font(.system(size: 12.5))
                     .foregroundStyle(.secondary)

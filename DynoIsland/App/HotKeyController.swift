@@ -2,7 +2,7 @@ import AppKit
 import Carbon
 import Foundation
 
-/// Sistem genelinde Dyno Island aç/kapa — varsayılan: ⌃⌥D
+/// Sistem genelinde Dyno aç/kapa — varsayılan: ⌃⌥D
 final class HotKeyController {
     static let shared = HotKeyController()
 

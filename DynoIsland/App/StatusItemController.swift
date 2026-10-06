@@ -34,7 +34,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             image?.isTemplate = true
             button.image = image
             button.image?.size = NSSize(width: 16, height: 16)
-            button.toolTip = "Dyno Island"
+            button.toolTip = "Dyno"
         }
         statusItem = item
         rebuildMenu()
@@ -44,13 +44,13 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         let menu = NSMenu()
         menu.delegate = self
 
-        let titleItem = NSMenuItem(title: "Dyno Island", action: nil, keyEquivalent: "")
+        let titleItem = NSMenuItem(title: "Dyno", action: nil, keyEquivalent: "")
         titleItem.isEnabled = false
         menu.addItem(titleItem)
         menu.addItem(.separator())
 
         let toggleItem = NSMenuItem(
-            title: L10n.toggleIsland,
+            title: visibilityTitle,
             action: #selector(toggleIsland),
             keyEquivalent: ""
         )
@@ -109,8 +109,16 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         model.isPinned ? L10n.unpin : L10n.pin
     }
 
+    private var visibilityTitle: String {
+        model.isIslandVisible ? L10n.hideIsland : L10n.showIsland
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
+        for item in menu.items where item.action == #selector(toggleIsland) {
+            item.title = visibilityTitle
+        }
         for item in menu.items where item.action == #selector(togglePin) {
+            item.isEnabled = model.isIslandVisible
             item.title = pinTitle
             item.image = NSImage(
                 systemSymbolName: model.isPinned ? "pin.slash" : "pin.fill",
@@ -121,7 +129,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     @objc private func toggleIsland() {
-        model.toggleIslandFromHotKey()
+        model.toggleIslandVisibility()
     }
 
     @objc private func togglePin() {

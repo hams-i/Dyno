@@ -4,6 +4,7 @@ import SwiftUI
 enum IslandTab: String, CaseIterable, Identifiable {
     case media
     case clipboard
+    case box
     case tasks
     case timer
     case counter
@@ -14,6 +15,7 @@ enum IslandTab: String, CaseIterable, Identifiable {
         switch self {
         case .media: L10n.tabNowPlaying
         case .clipboard: L10n.tabClipboard
+        case .box: "Box"
         case .tasks: L10n.tabTasks
         case .timer: L10n.tabTimer
         case .counter: L10n.tabCounter
@@ -24,6 +26,7 @@ enum IslandTab: String, CaseIterable, Identifiable {
         switch self {
         case .media: "waveform"
         case .clipboard: "doc.on.clipboard"
+        case .box: "shippingbox"
         case .tasks: "checklist"
         case .timer: "timer"
         case .counter: "plus.circle"
@@ -34,6 +37,8 @@ enum IslandTab: String, CaseIterable, Identifiable {
     var canDockToIsland: Bool {
         self == .clipboard || self == .tasks || self == .timer || self == .counter
     }
+
+    var canEnlarge: Bool { self == .clipboard || self == .tasks || self == .box }
 }
 
 @MainActor
@@ -50,9 +55,8 @@ final class AppModel: ObservableObject {
     /// Pencere ilerlemesi 0…1 (0 = ada, 1 = geniş panel). Panel controller her
     /// karede pencere boyutuyla aynı anda günceller; öğe uçuşu buna kilitli.
     @Published var morphProgress: CGFloat = 0
-    /// Geniş yerleşimdeki hedef konum/boyutlar. Bilinçli olarak @Published
-    /// değil — ölçüm her karede yeniden çizim tetiklemesin diye.
-    var morphTargets: [MorphAnchor: MorphTarget] = [:]
+    /// Publish changed measurements so a tab's first layout can place its controls.
+    @Published var morphTargets: [MorphAnchor: MorphTarget] = [:]
     /// Daraltılmış panel boyutu — ada uçlarının referansı.
     @Published var collapsedPanelSize: CGSize = CGSize(width: 300, height: 33)
     /// Sekme sayfalarının yatay kayması. Morph öğeleri de bunu izler, böylece
@@ -64,8 +68,11 @@ final class AppModel: ObservableObject {
         -CGFloat(tab.pageIndex) * pageWidth
     }
     @Published var isPinned = false
+    @Published private(set) var isIslandVisible = true
+    @Published private(set) var isTabEnlarged = false
     @Published var selectedTab: IslandTab = .media {
         didSet {
+            if oldValue != selectedTab { isTabEnlarged = false }
             if !selectedTab.canDockToIsland, isActivityDocked {
                 isActivityDocked = false
             }
@@ -79,7 +86,34 @@ final class AppModel: ObservableObject {
     @Published var islandCornerRadius: CGFloat = 10
 
     var expandedPanelSize: CGSize {
-        CGSize(width: 600, height: 268)
+        CGSize(width: 600, height: 268 + (selectedTab.canEnlarge && isTabEnlarged ? 300 : 0))
+    }
+
+    func toggleTabHeight() {
+        guard selectedTab.canEnlarge, isExpanded else { return }
+        isTabEnlarged.toggle()
+    }
+
+    func hideIsland() {
+        cancelPendingHover()
+        isPointerInside = false
+        isActivityDocked = false
+        isPinned = false
+        isIslandVisible = false
+        setExpanded(false)
+    }
+
+    func showIsland() {
+        cancelPendingHover()
+        isPointerInside = false
+        isActivityDocked = false
+        isPinned = false
+        isIslandVisible = true
+        setExpanded(false)
+    }
+
+    func toggleIslandVisibility() {
+        if isIslandVisible { hideIsland() } else { showIsland() }
     }
 
     /// Ada kanatları çentiğin iki yanına düşer: içerik bu genişliği aşarsa
@@ -106,7 +140,9 @@ final class AppModel: ObservableObject {
     }
 
     let nowPlaying = NowPlayingService()
+    let audioActivity = AudioActivityService()
     let clipboard = ClipboardHistoryService()
+    let box = BoxService()
     let tasks = TasksService()
     let timer = TimerService()
     let counter = CounterService()
@@ -118,6 +154,7 @@ final class AppModel: ObservableObject {
 
     func startServices() {
         nowPlaying.start()
+        audioActivity.start()
         clipboard.start()
     }
 
@@ -125,11 +162,13 @@ final class AppModel: ObservableObject {
         hoverExpansion?.cancel()
         hoverCollapse?.cancel()
         nowPlaying.stop()
+        audioActivity.stop()
         clipboard.stop()
         timer.stop()
     }
 
     func hoverChanged(isInside: Bool) {
+        guard isIslandVisible else { return }
         guard isPointerInside != isInside else { return }
         isPointerInside = isInside
 
@@ -180,7 +219,7 @@ final class AppModel: ObservableObject {
     }
 
     func expandImmediately() {
-        guard !isActivityDocked else { return }
+        guard isIslandVisible, !isActivityDocked else { return }
         hoverExpansion?.cancel()
         hoverCollapse?.cancel()
         hoverExpansion = nil
@@ -217,6 +256,7 @@ final class AppModel: ObservableObject {
 
     /// ⌃⌥D — ada aç/kapa.
     func toggleIslandFromHotKey() {
+        guard isIslandVisible else { return }
         if isActivityDocked {
             expandFromDock()
             return
@@ -232,6 +272,7 @@ final class AppModel: ObservableObject {
     }
 
     func togglePin() {
+        guard isIslandVisible else { return }
         let willPin = !isPinned
         isPinned = willPin
         if willPin {
@@ -271,6 +312,7 @@ final class AppModel: ObservableObject {
     /// İçerik takası yok: pencere hedefe gider, öğeler `morphProgress` ile
     /// aynı karede kendi boyutlarına büyür/küçülür.
     private func setExpanded(_ expanded: Bool) {
+        if !expanded { isTabEnlarged = false }
         guard isExpanded != expanded else { return }
         isExpanded = expanded
         showsExpandedContent = expanded

@@ -270,6 +270,7 @@ struct IslandRootView: View {
                 if progress < 0.4 {
                     IslandAccentLayer(
                         media: model.nowPlaying,
+                        audio: model.audioActivity,
                         panelSize: panelSize,
                         progress: progress
                     )
@@ -312,8 +313,8 @@ struct IslandRootView: View {
         .environmentObject(model)
         .coordinateSpace(name: MorphSpace.name)
         .onPreferenceChange(MorphTargetKey.self) { targets in
-            // Yayınlanmayan depo: ölçüm yeniden çizim tetiklemesin.
-            model.morphTargets.merge(targets) { _, new in new }
+            let next = model.morphTargets.merging(targets) { _, new in new }
+            if next != model.morphTargets { model.morphTargets = next }
         }
         .clipShape(islandShape)
         .contentShape(islandShape)

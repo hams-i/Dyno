@@ -3,6 +3,11 @@ import Foundation
 /// `~/Library/Application Support/DynoIsland/` — kod değişse de veriler burada kalır.
 enum DynoDataStore {
     static var rootDirectory: URL {
+        if let path = ProcessInfo.processInfo.environment["DYNO_DATA_DIRECTORY"] {
+            let folder = URL(fileURLWithPath: path, isDirectory: true)
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            return folder
+        }
         let base = FileManager.default.urls(
             for: .applicationSupportDirectory,
             in: .userDomainMask

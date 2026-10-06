@@ -16,7 +16,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "T00000000000000000000001"
-               BuildableName = "DynoIsland.app"
+               BuildableName = "Dyno.app"
                BlueprintName = "DynoIsland"
                ReferencedContainer = "container:DynoIsland.xcodeproj">
             </BuildableReference>
@@ -45,7 +45,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "T00000000000000000000001"
-            BuildableName = "DynoIsland.app"
+            BuildableName = "Dyno.app"
             BlueprintName = "DynoIsland"
             ReferencedContainer = "container:DynoIsland.xcodeproj">
          </BuildableReference>
@@ -61,7 +61,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "T00000000000000000000001"
-            BuildableName = "DynoIsland.app"
+            BuildableName = "Dyno.app"
             BlueprintName = "DynoIsland"
             ReferencedContainer = "container:DynoIsland.xcodeproj">
          </BuildableReference>

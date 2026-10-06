@@ -70,10 +70,14 @@ final class IslandPanelController {
     private var hoverPollTimer: Timer?
     private var keepFrontTimer: Timer?
     private var missionControlTimer: Timer?
+    private var missionControlLink: CADisplayLink?
+    private var missionControlProxy: DisplayLinkProxy?
     private var frameAnimationTimer: Timer?
     private var frameAnimationLink: CADisplayLink?
     private var frameAnimationProxy: DisplayLinkProxy?
     private var launchRevealTimer: Timer?
+    private var visibilityTransition: Bool?
+    private var isPresenting: Bool { model.isIslandVisible || visibilityTransition == false }
     private var isAnimatingFrame = false
     /// Morph ilerlemesi için referans yükseklikler.
     private var collapsedHeightForMorph: CGFloat = 33
@@ -138,6 +142,7 @@ final class IslandPanelController {
         hoverPollTimer?.invalidate()
         keepFrontTimer?.invalidate()
         missionControlTimer?.invalidate()
+        missionControlLink?.invalidate()
         frameAnimationTimer?.invalidate()
         frameAnimationLink?.invalidate()
         launchRevealTimer?.invalidate()
@@ -145,6 +150,7 @@ final class IslandPanelController {
     }
 
     func show() {
+        guard model.isIslandVisible else { return }
         lockToHomeScreen(animated: false)
         panel.orderFrontRegardless()
         joinNotchSpace(panel)
@@ -167,26 +173,28 @@ final class IslandPanelController {
         var startTime: CFTimeInterval?
 
         let timer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] timer in
-            guard let self else {
-                timer.invalidate()
-                return
-            }
-            let now = CACurrentMediaTime()
-            // Kısa bir merkez pozu, sonra yavaş genişleme.
-            let begin = startTime ?? (now + 0.18)
-            startTime = begin
-            guard now >= begin else { return }
+            MainActor.assumeIsolated {
+                guard let self else {
+                    timer.invalidate()
+                    return
+                }
+                let now = CACurrentMediaTime()
+                // Kısa bir merkez pozu, sonra yavaş genişleme.
+                let begin = startTime ?? (now + 0.18)
+                startTime = begin
+                guard now >= begin else { return }
 
-            let raw = min(1, max(0, (now - begin) / duration))
-            self.model.launchReveal = Self.easeInOutCubic(CGFloat(raw))
-            self.reposition(animated: false)
-
-            if raw >= 1 {
-                timer.invalidate()
-                self.launchRevealTimer = nil
-                self.model.launchReveal = 1
+                let raw = min(1, max(0, (now - begin) / duration))
+                self.model.launchReveal = Self.easeInOutCubic(CGFloat(raw))
                 self.reposition(animated: false)
-                self.joinNotchSpace(self.panel)
+
+                if raw >= 1 {
+                    timer.invalidate()
+                    self.launchRevealTimer = nil
+                    self.model.launchReveal = 1
+                    self.reposition(animated: false)
+                    self.joinNotchSpace(self.panel)
+                }
             }
         }
         RunLoop.main.add(timer, forMode: .common)
@@ -196,6 +204,7 @@ final class IslandPanelController {
     /// 3 parmak Space’te ada fiziksel ekranı (çentiği) takip etsin — masaüstü
     /// kayarken ada yerinde kalsın. NotchSpace + stationary ile sabitlenir.
     private func joinNotchSpace(_ window: NSWindow, retries: Int = 8) {
+        guard isPresenting else { return }
         if window.windowNumber > 0 {
             NotchSpace.shared.attach(window)
             return
@@ -235,6 +244,13 @@ final class IslandPanelController {
         }
         try data.write(to: url, options: .atomic)
     }
+
+#if DEBUG
+    var debugFrame: NSRect { panel.frame }
+    var debugIsVisible: Bool { panel.isVisible }
+    var debugMissionControlProgress: CGFloat { missionControlProgress }
+    var debugRestFrame: NSRect { restPanelFrame }
+#endif
 
     private func configurePanel() {
         panel.isOpaque = false
@@ -284,12 +300,10 @@ final class IslandPanelController {
             Task { @MainActor in
                 // Space bitti: ada hâlâ ana çentikte — frame + NotchSpace yenile.
                 guard let self else { return }
-                self.missionControlProgress = 0
-                self.pendingProgress = nil
-                self.panel.alphaValue = 1
+                self.updateMissionControlProgress()
                 self.lockToHomeScreen(animated: false)
                 self.enforceNotchAnchor()
-                self.refreshPanelPresence()
+                if self.missionControlProgress < 0.001 { self.refreshPanelPresence() }
             }
         }
 
@@ -307,6 +321,25 @@ final class IslandPanelController {
     }
 
     private func observeModel() {
+        model.$isIslandVisible
+            .dropFirst()
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] visible in
+                guard let self else { return }
+                self.animateVisibility(showing: visible)
+            }
+            .store(in: &cancellables)
+
+        model.$isTabEnlarged
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self, self.model.isExpanded else { return }
+                self.reposition(animated: true)
+            }
+            .store(in: &cancellables)
+
         model.$isExpanded
             .removeDuplicates()
             .receive(on: RunLoop.main)
@@ -396,15 +429,21 @@ final class IslandPanelController {
         RunLoop.main.add(front, forMode: .common)
         keepFrontTimer = front
 
-        // Mission Control: parmak ilerlemesiyle senkron yukarı/aşağı kayma.
-        let mc = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
-            guard let self else { return }
-            DispatchQueue.main.async {
-                self.pollMissionControlProgress()
+        // A screen display link keeps polling even when the island has moved above the screen.
+        if let screen = homeScreen() {
+            let proxy = DisplayLinkProxy()
+            proxy.onTick = { [weak self] in self?.pollMissionControlProgress() }
+            let link = screen.displayLink(target: proxy, selector: #selector(DisplayLinkProxy.tick(_:)))
+            link.add(to: .main, forMode: .common)
+            missionControlProxy = proxy
+            missionControlLink = link
+        } else {
+            let mc = Timer(timeInterval: 1.0 / 120, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.pollMissionControlProgress() }
             }
+            RunLoop.main.add(mc, forMode: .common)
+            missionControlTimer = mc
         }
-        RunLoop.main.add(mc, forMode: .common)
-        missionControlTimer = mc
 
         localMouseMonitor = NSEvent.addLocalMonitorForEvents(
             matching: [.mouseMoved, .leftMouseDragged, .leftMouseDown]
@@ -441,7 +480,7 @@ final class IslandPanelController {
     /// Çentik/menü çubuğunda SwiftUI gesture çoğu zaman hiç tetiklenmez.
     @discardableResult
     private func handleCompactControlClick(at screenPoint: NSPoint) -> Bool {
-        guard !model.isExpanded, !model.showsExpandedContent else { return false }
+        guard model.isIslandVisible, !model.isExpanded, !model.showsExpandedContent else { return false }
         guard model.selectedTab.canDockToIsland else { return false }
         guard let hitPanel = panelContaining(screenPoint) else { return false }
 
@@ -494,6 +533,7 @@ final class IslandPanelController {
     }
 
     private func handlePossibleClickSynchronously() {
+        guard model.isIslandVisible else { return }
         guard hoverHitRect(entering: true).contains(NSEvent.mouseLocation) else { return }
         makeInteractive()
         let hasCompactControls = model.isActivityDocked || model.selectedTab.canDockToIsland
@@ -504,6 +544,7 @@ final class IslandPanelController {
     }
 
     private func makeInteractive() {
+        guard model.isIslandVisible, visibilityTransition == nil else { return }
         if !NSApp.isActive {
             NSApp.activate(ignoringOtherApps: true)
         }
@@ -515,6 +556,8 @@ final class IslandPanelController {
     }
 
     private func pollHover() {
+        guard model.isIslandVisible, visibilityTransition == nil, launchRevealTimer == nil,
+              missionControlProgress < 0.001 else { return }
         let mouse = NSEvent.mouseLocation
         // Ada yalnızca ana ekranda — diğer monitörlere takip yok.
 
@@ -568,6 +611,7 @@ final class IslandPanelController {
     }
 
     private func reposition(animated: Bool) {
+        guard model.isIslandVisible, visibilityTransition == nil else { return }
         guard let screen = homeScreen() else { return }
         let anchor = screenAnchor(for: screen)
 
@@ -645,6 +689,7 @@ final class IslandPanelController {
     }
 
     private func keepPanelsFrontmost() {
+        guard model.isIslandVisible, visibilityTransition == nil else { return }
         if isMissionControlSuppressed {
             panel.alphaValue = 1
             panel.level = Self.overlayLevel
@@ -664,6 +709,7 @@ final class IslandPanelController {
 
     /// NotchSpace + öne al — 3 parmakta fiziksel ekranı takip etsin.
     private func refreshPanelPresence() {
+        guard model.isIslandVisible, visibilityTransition == nil else { return }
         panel.alphaValue = 1
         panel.level = Self.overlayLevel
         updateCollectionBehavior()
@@ -698,6 +744,7 @@ final class IslandPanelController {
     }
 
     private func pollMissionControlProgress() {
+        guard model.isIslandVisible, visibilityTransition == nil else { return }
         guard !isMissionControlSuppressed else {
             if panel.alphaValue < 0.999 { panel.alphaValue = 1 }
             enforceNotchAnchor()
@@ -710,7 +757,8 @@ final class IslandPanelController {
 
     /// Space kaydırırken macOS paneli sürüklemesin; ana ekran çentiğinde tut.
     private func enforceNotchAnchor() {
-        guard missionControlProgress < 0.02,
+        guard model.isIslandVisible, visibilityTransition == nil,
+              missionControlProgress < 0.001,
               !isAnimatingFrame,
               !isSlidingBetweenScreens,
               restPanelFrame.width > 1 else { return }
@@ -725,129 +773,39 @@ final class IslandPanelController {
     }
 
     private func updateMissionControlProgress() {
-        let next = Self.estimateMissionControlProgress()
-
-        // Geçiş penceresi ile Dock overlay'inin devir teslim anında tek karelik
-        // 0↔1 sıçramaları oluyor; büyük atlamalar için iki ardışık örnek iste.
-        if abs(next - missionControlProgress) > 0.5 {
-            guard let pending = pendingProgress, abs(pending - next) < 0.1 else {
-                pendingProgress = next
-                return
-            }
-        }
-        pendingProgress = nil
-
-        // Çok hafif smoothing — sinyal zaten parmakla birebir, gecikme istemiyoruz.
-        let smoothed: CGFloat
-        if abs(next - missionControlProgress) < 0.004 {
-            smoothed = next
-        } else {
-            smoothed = missionControlProgress + (next - missionControlProgress) * 0.7
-        }
-        let clamped = max(0, min(1, smoothed))
-        guard abs(clamped - missionControlProgress) > 0.001 else { return }
-        missionControlProgress = clamped
-        applyMissionControlVisuals(progress: clamped)
-    }
-
-    /// 0…1 Mission Control ilerlemesi.
-    ///
-    /// Yalnızca gerçek Mission Control (üst swipe / F3): Dock’un küçültülmüş
-    /// masaüstü katmanı + tam ekran overlay’leri. 3 parmak yatay Space geçişi
-    /// bu sinyali üretmemeli — aksi halde ada yukarı kayıp kaybolur; Space’te
-    /// ada çentik / üst ortada sabit kalmalı.
-    private static func estimateMissionControlProgress() -> CGFloat {
-        guard let info = CGWindowListCopyWindowInfo(
-            [.optionOnScreenOnly],
-            kCGNullWindowID
-        ) as? [[String: Any]] else {
-            return 0
-        }
-
-        var fullScreenOverlays = 0
-        var transition: CGFloat?
-
-        for window in info {
-            guard (window[kCGWindowOwnerName as String] as? String) == "Dock" else { continue }
-
-            let layer = window[kCGWindowLayer as String] as? Int ?? 0
-            let name = window[kCGWindowName as String] as? String
-            guard let bounds = window[kCGWindowBounds as String] as? [String: CGFloat],
+        guard let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] else { return }
+        let windows = info.compactMap { window -> DockWindowGeometry? in
+            guard (window[kCGWindowOwnerName as String] as? String) == "Dock",
+                  let bounds = window[kCGWindowBounds as String] as? [String: CGFloat],
                   let x = bounds["X"], let y = bounds["Y"],
                   let width = bounds["Width"], let height = bounds["Height"],
-                  width > 1, height > 1 else { continue }
-
-            let rect = CGRect(x: x, y: y, width: width, height: height)
-            guard let display = displayBounds(containing: rect) else { continue }
-
-            if (16...25).contains(layer),
-               width >= display.width * 0.9,
-               height >= display.height * 0.9 {
-                fullScreenOverlays += 1
-                continue
-            }
-
-            if layer < -2_000_000_000, name == nil {
-                let scale = min(width / display.width, height / display.height)
-                if scale > 0.02, scale < 0.995 {
-                    transition = max(transition ?? 0, 1 - scale)
-                }
-            }
+                  width > 1, height > 1 else { return nil }
+            return DockWindowGeometry(layer: window[kCGWindowLayer as String] as? Int ?? 0,
+                                      bounds: CGRect(x: x, y: y, width: width, height: height))
         }
-
-        // Yatay Space swipe bazen zayıf transition penceresi üretir; yalnızca
-        // gerçek MC overlay’leriyle birlikte gizle.
-        if fullScreenOverlays >= 2 {
-            return transition.map { min(1, max($0, 0.85)) } ?? 1
-        }
-        if let transition, transition > 0.35, fullScreenOverlays >= 1 {
-            return min(1, transition)
-        }
-        return 0
-    }
-
-    private static func displayBounds(containing rect: CGRect) -> CGRect? {
         var count: UInt32 = 0
-        guard CGGetActiveDisplayList(0, nil, &count) == .success, count > 0 else { return nil }
+        guard CGGetActiveDisplayList(0, nil, &count) == .success, count > 0 else { return }
         var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
-        guard CGGetActiveDisplayList(count, &ids, &count) == .success else { return nil }
-
-        let center = CGPoint(x: rect.midX, y: rect.midY)
-        var largest: CGRect?
-        for id in ids {
-            let bounds = CGDisplayBounds(id)
-            if bounds.contains(center) { return bounds }
-            if largest == nil || bounds.width * bounds.height > largest!.width * largest!.height {
-                largest = bounds
-            }
-        }
-        return largest
+        guard CGGetActiveDisplayList(count, &ids, &count) == .success else { return }
+        let homeID = (homeScreen()?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
+            ?? CGMainDisplayID()
+        let next = MissionControlGeometry.progress(windows: windows,
+            displays: ids.prefix(Int(count)).map(CGDisplayBounds), homeDisplay: CGDisplayBounds(homeID))
+        guard abs(next - missionControlProgress) > 0.0005 else { return }
+        missionControlProgress = next
+        applyMissionControlVisuals(progress: next)
     }
 
     private func applyMissionControlVisuals(progress: CGFloat) {
-        let rest = restPanelFrame
-        guard rest.width > 1, rest.height > 1 else { return }
-
-        // Yukarı kayma + fade — parmak ilerlemesiyle orantılı.
-        let travel = rest.height + max(model.menuBarHeight, 33) + 28
-        var frame = rest
-        frame.origin.y = rest.origin.y + travel * progress
-        panel.alphaValue = max(0, 1 - progress * 1.05)
-        panel.setFrame(frame, display: true)
-
-        if progress > 0.02 {
-            panel.orderFrontRegardless()
-        }
-
-        if progress < 0.02 {
-            panel.alphaValue = 1
-            if !NSEqualRects(panel.frame, rest) {
-                panel.setFrame(rest, display: true)
-            }
-        }
+        guard model.isIslandVisible, visibilityTransition == nil,
+              restPanelFrame.width > 1, restPanelFrame.height > 1 else { return }
+        panel.alphaValue = 1
+        panel.setFrame(MissionControlGeometry.frame(rest: restPanelFrame, progress: progress), display: true)
+        panel.orderFrontRegardless()
     }
 
     private func applyFrame(_ frame: NSRect) {
+        guard model.isIslandVisible else { return }
         stopFrameAnimation()
         isAnimatingFrame = false
         isSlidingBetweenScreens = false
@@ -865,10 +823,88 @@ final class IslandPanelController {
         }
     }
 
+    /// Same centered wing reveal as launch, reversed for Hide; orderOut only at the end.
+    private func animateVisibility(showing: Bool) {
+        guard let screen = homeScreen() else { return }
+        stopFrameAnimation()
+        launchRevealTimer?.invalidate()
+        launchRevealTimer = nil
+        visibilityTransition = showing
+        isAnimatingFrame = true
+        isSlidingBetweenScreens = false
+        pendingHoverInside = nil
+        isPointerInside = false
+        model.syncPointerInside(false)
+        missionControlProgress = 0
+        pendingProgress = nil
+
+        let anchor = screenAnchor(for: screen, reveal: 1)
+        model.collapsedPanelSize = anchor.collapsedSize
+        collapsedHeightForMorph = anchor.collapsedSize.height
+        let hasNotch = screen.auxiliaryTopLeftArea != nil && screen.auxiliaryTopRightArea != nil
+        let hiddenWidth = hasNotch ? max(1, anchor.collapsedSize.width - model.islandSideExtra) : 1
+        let hiddenFrame = NSRect(x: anchor.centerX - hiddenWidth / 2,
+                                 y: anchor.topY - anchor.collapsedSize.height,
+                                 width: hiddenWidth, height: anchor.collapsedSize.height)
+        let visibleFrame = NSRect(x: anchor.centerX - anchor.collapsedSize.width / 2,
+                                  y: anchor.topY - anchor.collapsedSize.height,
+                                  width: anchor.collapsedSize.width, height: anchor.collapsedSize.height)
+        let start = panel.isVisible ? panel.frame : hiddenFrame
+        let target = showing ? visibleFrame : hiddenFrame
+        let startReveal = panel.isVisible ? model.launchReveal : 0
+        let endReveal: CGFloat = showing ? 1 : 0
+        let startedAt = CACurrentMediaTime()
+        let duration: CFTimeInterval = showing ? 1.52 : 0.8
+        model.launchReveal = startReveal
+        panel.setFrame(start, display: true)
+        panel.alphaValue = 1
+        panel.level = Self.overlayLevel
+        panel.orderFrontRegardless()
+        joinNotchSpace(panel)
+
+        let step: () -> Void = { [weak self] in
+            guard let self else { return }
+            let progress = min(1, (CACurrentMediaTime() - startedAt) / duration)
+            let eased = Self.easeInOutCubic(progress)
+            self.model.launchReveal = startReveal + (endReveal - startReveal) * eased
+            var frame = Self.lerp(start, target, eased)
+            // AppKit rounds window dimensions; round width before deriving the center.
+            frame.size.width = frame.width.rounded(.toNearestOrAwayFromZero)
+            frame.origin.x = (anchor.centerX - frame.width / 2).rounded(.toNearestOrAwayFromZero)
+            self.panel.setFrame(frame, display: true)
+            self.syncMorphProgress(height: frame.height)
+            self.panel.orderFrontRegardless()
+            guard progress >= 1 else { return }
+            self.stopFrameAnimation()
+            self.visibilityTransition = nil
+            self.isAnimatingFrame = false
+            self.restPanelFrame = target
+            self.model.launchReveal = endReveal
+            if showing {
+                self.refreshPanelPresence()
+                self.pollHover()
+            } else {
+                NotchSpace.shared.detach(self.panel)
+                self.panel.orderOut(nil)
+            }
+        }
+        if let host = panel.contentView {
+            let proxy = DisplayLinkProxy()
+            proxy.onTick = step
+            let link = host.displayLink(target: proxy, selector: #selector(DisplayLinkProxy.tick(_:)))
+            link.add(to: .main, forMode: .common)
+            frameAnimationProxy = proxy
+            frameAnimationLink = link
+        }
+    }
+
     private func animateFrame(to target: NSRect, expanding: Bool, screenSlide: Bool = false) {
         stopFrameAnimation()
 
         let start = panel.frame
+        // Clipboard height changes resize an already expanded page; keep its contents expanded.
+        let keepsExpandedContents = expanding && model.morphProgress > 0.98
+            && abs(start.width - target.width) < 1
         let duration: CFTimeInterval
         if screenSlide {
             duration = 0.58
@@ -892,6 +928,10 @@ final class IslandPanelController {
 
         let step: () -> Void = { [weak self] in
             guard let self else { return }
+            guard self.model.isIslandVisible else {
+                self.stopFrameAnimation()
+                return
+            }
 
             let elapsed = CACurrentMediaTime() - startTime
             let progress = min(1, elapsed / duration)
@@ -914,7 +954,7 @@ final class IslandPanelController {
             if screenSlide || NSScreen.screens.count > 1 {
                 self.panel.orderFrontRegardless()
             }
-            if !screenSlide {
+            if !screenSlide && !keepsExpandedContents {
                 self.syncMorphProgress(height: frame.height)
             }
 
@@ -922,7 +962,8 @@ final class IslandPanelController {
                 self.stopFrameAnimation()
                 self.panel.alphaValue = 1
                 self.panel.setFrame(target, display: true)
-                self.syncMorphProgress(height: target.height)
+                if keepsExpandedContents { self.model.morphProgress = 1 }
+                else { self.syncMorphProgress(height: target.height) }
                 self.isAnimatingFrame = false
                 let wasScreenSlide = screenSlide
                 self.isSlidingBetweenScreens = false
@@ -1041,7 +1082,7 @@ final class IslandPanelController {
         t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2
     }
 
-    private func screenAnchor(for screen: NSScreen) -> ScreenAnchor {
+    private func screenAnchor(for screen: NSScreen, reveal: CGFloat? = nil) -> ScreenAnchor {
         let menuBarHeight = max(
             screen.frame.maxY - screen.visibleFrame.maxY,
             screen.safeAreaInsets.top,
@@ -1050,7 +1091,7 @@ final class IslandPanelController {
 
         // Açılışta loblar çentiğin arkasından dışarı doğru büyür.
         // İçerik uzarsa (1 saati aşan süre, dört haneli sayaç) ada genişler.
-        let sideExtra = model.islandSideExtra * min(1, max(0, model.launchReveal))
+        let sideExtra = model.islandSideExtra * min(1, max(0, reveal ?? model.launchReveal))
 
         guard let leftArea = screen.auxiliaryTopLeftArea,
               let rightArea = screen.auxiliaryTopRightArea else {
@@ -1096,7 +1137,7 @@ final class IslandPanelController {
             .rounded(.toNearestOrAwayFromZero)
 
         return ScreenAnchor(
-            centerX: leftArea.maxX + (notchWidth / 2),
+            centerX: screen.frame.midX,
             collapsedSize: NSSize(width: collapsedWidth, height: collapsedHeight),
             topY: topY,
             menuBarHeight: max(menuBarHeight, notchHeight),

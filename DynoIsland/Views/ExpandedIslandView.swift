@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct ExpandedIslandView: View {
     @EnvironmentObject private var model: AppModel
@@ -18,6 +19,20 @@ struct ExpandedIslandView: View {
     var body: some View {
         standardLayout
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .overlay(alignment: .bottomTrailing) {
+                if model.selectedTab.canEnlarge {
+                    Button { model.toggleTabHeight() } label: {
+                        ClipboardResizeCorner()
+                            .stroke(.white.opacity(0.5), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                            .frame(width: 32, height: 32)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(model.isTabEnlarged ? L10n.shrinkTab : L10n.enlargeTab)
+                    .accessibilityLabel(model.isTabEnlarged ? L10n.shrinkTab : L10n.enlargeTab)
+                    .padding(5)
+                }
+            }
             .id(prefs.preferences.languageCode)
             .confirmationDialog(
                 L10n.clipboardClearConfirmTitle,
@@ -142,6 +157,8 @@ struct ExpandedIslandView: View {
             MediaTabView(service: model.nowPlaying)
         case .clipboard:
             ClipboardTabView(service: model.clipboard)
+        case .box:
+            BoxTabView(service: model.box)
         case .tasks:
             TasksTabView(service: model.tasks)
         case .timer:
@@ -152,7 +169,7 @@ struct ExpandedIslandView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             tabBar
             Spacer(minLength: 6)
             headerAccessories
@@ -172,7 +189,7 @@ struct ExpandedIslandView: View {
                 .opacity(frame.width > 1 ? 1 : 0)
                 .allowsHitTesting(false)
 
-            HStack(spacing: 4) {
+            HStack(spacing: 3) {
                 ForEach(IslandTab.allCases) { tab in
                     Button {
                         selectTab(tab)
@@ -182,6 +199,11 @@ struct ExpandedIslandView: View {
                     }
                     .buttonStyle(.plain)
                     .help(tab.title)
+                    .onDrop(of: BoxService.dropTypes, isTargeted: nil) { providers in
+                        guard tab == .box else { return false }
+                        selectTab(.box)
+                        return model.box.receive(providers)
+                    }
                     .background {
                         GeometryReader { proxy in
                             Color.clear.preference(
@@ -197,6 +219,17 @@ struct ExpandedIslandView: View {
         .onPreferenceChange(TabFramesKey.self) { frames in
             // Ölçümler yalnızca birikir; hiçbir sekme kaybolmaz.
             tabFrames.merge(frames) { _, new in new }
+        }
+        .background {
+            HorizontalTabSwipeCatcher(
+                isEnabled: isInteractive,
+                onChange: { delta in
+                    dragTranslation = rubberBanded(dragTranslation + delta)
+                    syncPageScroll()
+                },
+                onEnd: { finish() },
+                onStep: { step in advanceTab(by: step) }
+            )
         }
     }
 
@@ -236,38 +269,23 @@ struct ExpandedIslandView: View {
         HStack(spacing: 4) {
             Image(systemName: tab.symbol)
                 .font(.system(size: 10, weight: .semibold))
-            Text(tab.title)
-                .font(.system(size: 10, weight: .semibold))
-                .lineLimit(1)
+            if tab != .media || isActive {
+                Text(tab.title)
+                    .font(.system(size: 10, weight: .semibold))
+                    .lineLimit(1)
+            }
         }
         .foregroundStyle(isActive ? Color.white : Color.white.opacity(0.42))
-        .padding(.horizontal, 8)
+        .padding(.horizontal, 6)
         .frame(height: 28)
     }
 
     @ViewBuilder
     private var headerAccessories: some View {
         if model.selectedTab == .clipboard {
-            Text("\(model.clipboard.entries.count)")
-                .font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
-                .foregroundStyle(.white.opacity(0.55))
-                .padding(.horizontal, 4)
-                .accessibilityLabel("\(model.clipboard.entries.count) kopya")
-
-            Button {
+            ClipboardHeaderControls(service: model.clipboard) {
                 isShowingClearConfirmation = true
-            } label: {
-                Image(systemName: "trash")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(
-                        .white.opacity(model.clipboard.entries.isEmpty ? 0.2 : 0.55)
-                    )
-                    .frame(width: 28, height: 28)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .disabled(model.clipboard.entries.isEmpty)
-            .help(L10n.clipboardClearHelp)
         }
 
         if model.selectedTab.canDockToIsland {
@@ -295,6 +313,19 @@ struct ExpandedIslandView: View {
         }
         .buttonStyle(.plain)
         .help(model.isPinned ? L10n.unpin : L10n.pin)
+
+        if model.selectedTab == .timer || model.selectedTab == .counter {
+            Button { model.hideIsland() } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.55))
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(L10n.hideIsland)
+            .accessibilityLabel(L10n.hideIsland)
+        }
 
         Button {
             model.openSettings()
@@ -335,6 +366,43 @@ struct ExpandedIslandView: View {
     }
 }
 
+private struct ClipboardHeaderControls: View {
+    @ObservedObject var service: ClipboardHistoryService
+    let onClear: () -> Void
+
+    var body: some View {
+        Text("\(service.entries.count)")
+            .font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
+            .foregroundStyle(.white.opacity(0.55))
+            .padding(.horizontal, 4)
+            .accessibilityLabel(L10n.t("\(service.entries.count) kopya", "\(service.entries.count) copies"))
+        Button(action: onClear) {
+            Image(systemName: "trash")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.white.opacity(service.entries.isEmpty ? 0.2 : 0.55))
+                .frame(width: 28, height: 28)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(service.entries.isEmpty)
+        .help(L10n.clipboardClearHelp)
+    }
+}
+
+private struct ClipboardResizeCorner: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: 3, y: rect.maxY - 3))
+        path.addLine(to: CGPoint(x: rect.maxX - 17, y: rect.maxY - 3))
+        path.addQuadCurve(
+            to: CGPoint(x: rect.maxX - 3, y: rect.maxY - 17),
+            control: CGPoint(x: rect.maxX - 3, y: rect.maxY - 3)
+        )
+        path.addLine(to: CGPoint(x: rect.maxX - 3, y: 3))
+        return path
+    }
+}
+
 extension IslandTab {
     var pageIndex: Int {
         Self.allCases.firstIndex(of: self) ?? 0
@@ -351,7 +419,7 @@ private struct TabFramesKey: PreferenceKey {
 
 /// Trackpad yatay kaydırmasını parmakla birebir sayfa kaymasına çevirir.
 /// Dikey scroll başladıysa yatay sekme geçişi kilitlenir.
-private struct HorizontalTabSwipeCatcher: NSViewRepresentable {
+struct HorizontalTabSwipeCatcher: NSViewRepresentable {
     var isEnabled: Bool
     var onChange: (CGFloat) -> Void
     var onEnd: () -> Void
@@ -368,20 +436,13 @@ private struct HorizontalTabSwipeCatcher: NSViewRepresentable {
     }
 
     final class CatcherView: NSView {
-        private enum AxisLock {
-            case undecided
-            case horizontal
-            case vertical
-        }
-
         private var isEnabled = false
         private var onChange: ((CGFloat) -> Void)?
         private var onEnd: (() -> Void)?
         private var onStep: ((Int) -> Void)?
 
         private var monitor: Any?
-        private var axisLock: AxisLock = .undecided
-        private var lastStepTime: TimeInterval = 0
+        private var gesture = TabScrollGesture()
 
         func apply(
             isEnabled: Bool,
@@ -394,7 +455,7 @@ private struct HorizontalTabSwipeCatcher: NSViewRepresentable {
             self.onEnd = onEnd
             self.onStep = onStep
             if !isEnabled {
-                axisLock = .undecided
+                gesture = TabScrollGesture()
             }
         }
 
@@ -417,6 +478,8 @@ private struct HorizontalTabSwipeCatcher: NSViewRepresentable {
                 guard let self, let window = self.window, event.window === window else {
                     return event
                 }
+                let point = self.convert(event.locationInWindow, from: nil)
+                guard self.bounds.contains(point) else { return event }
                 return self.handle(event) ? nil : event
             }
         }
@@ -426,71 +489,25 @@ private struct HorizontalTabSwipeCatcher: NSViewRepresentable {
                 NSEvent.removeMonitor(monitor)
                 self.monitor = nil
             }
-            axisLock = .undecided
+            gesture = TabScrollGesture()
         }
 
         private func handle(_ event: NSEvent) -> Bool {
             guard isEnabled else { return false }
 
-            let dx = event.scrollingDeltaX
-            let dy = event.scrollingDeltaY
-
-            switch event.phase {
-            case .began:
-                axisLock = .undecided
-                return false
-            case .changed:
-                return handleChanged(dx: dx, dy: dy)
-            case .ended, .cancelled:
-                let wasHorizontal = axisLock == .horizontal
-                axisLock = .undecided
-                if wasHorizontal {
-                    onEnd?()
-                    return true
-                }
-                return false
-            default:
-                break
+            let result = gesture.handle(
+                dx: event.scrollingDeltaX, dy: event.scrollingDeltaY,
+                phase: event.phase, momentum: event.momentumPhase,
+                time: ProcessInfo.processInfo.systemUptime
+            )
+            switch result {
+            case .pass: return false
+            case .consume: return true
+            case .change(let dx): onChange?(dx)
+            case .end: onEnd?()
+            case .step(let step): onStep?(step)
             }
-
-            // Momentum: yalnızca yatay kilitliyken yut; dikey scroll’a dokunma.
-            if event.momentumPhase != [] {
-                return axisLock == .horizontal
-            }
-
-            // Klasik tekerlek / kesikli yatay kaydırma — dikey baskınsa alma.
-            guard abs(dx) > abs(dy) * 1.6, abs(dx) > 0.8 else { return false }
-            let now = ProcessInfo.processInfo.systemUptime
-            guard now - lastStepTime > 0.35 else { return true }
-            lastStepTime = now
-            onStep?(dx < 0 ? 1 : -1)
             return true
-        }
-
-        private func handleChanged(dx: CGFloat, dy: CGFloat) -> Bool {
-            switch axisLock {
-            case .vertical:
-                // Dikey scroll başladıysa sağ-sol sekme geçişi yok.
-                return false
-            case .horizontal:
-                onChange?(dx)
-                return true
-            case .undecided:
-                let absX = abs(dx)
-                let absY = abs(dy)
-                // Önce dikey — hafif yatay bileşen sekme değiştirmesin.
-                if absY > 0.45, absY >= absX * 0.85 {
-                    axisLock = .vertical
-                    return false
-                }
-                // Yatay için daha net baskınlık iste.
-                if absX > 0.9, absX > absY * 1.45 {
-                    axisLock = .horizontal
-                    onChange?(dx)
-                    return true
-                }
-                return false
-            }
         }
     }
 }

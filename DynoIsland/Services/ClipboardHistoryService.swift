@@ -8,16 +8,33 @@ final class ClipboardHistoryService: ObservableObject {
     @Published private(set) var recentlyCopiedID: UUID?
     @Published var isMonitoring = true
 
-    private let pasteboard = NSPasteboard.general
-    private let maximumEntryCount = 48
+    private let pasteboard: NSPasteboard
+    private let storageURL: URL
     private var timer: Timer?
     private var lastChangeCount = 0
     private var feedbackWorkItem: DispatchWorkItem?
 
-    func start() {
+    var pinnedEntries: [ClipboardEntry] {
+        entries.filter(\.isPinned).sorted { ($0.pinnedAt ?? .distantPast) > ($1.pinnedAt ?? .distantPast) }
+    }
+    var unpinnedEntries: [ClipboardEntry] { entries.filter { !$0.isPinned } }
+
+    func togglePinned(_ entry: ClipboardEntry) {
+        guard let index = entries.firstIndex(where: { $0.id == entry.id }) else { return }
+        entries[index].pinnedAt = entries[index].isPinned ? nil : Date()
+        saveHistory()
+    }
+
+    init(pasteboard: NSPasteboard = .general, storageURL: URL = DynoDataStore.clipboardURL) {
+        self.pasteboard = pasteboard
+        self.storageURL = storageURL
+    }
+
+    func start(monitoring: Bool = true) {
         guard timer == nil else { return }
 
         loadHistory()
+        guard monitoring else { return }
         lastChangeCount = pasteboard.changeCount
         captureCurrentContents()
 
@@ -156,12 +173,10 @@ final class ClipboardHistoryService: ObservableObject {
     }
 
     private func add(_ entry: ClipboardEntry) {
+        if entries.contains(where: { $0.isPinned && $0.contentSignature == entry.contentSignature }) { return }
         entries.removeAll { $0.contentSignature == entry.contentSignature }
         entries.insert(entry, at: 0)
 
-        if entries.count > maximumEntryCount {
-            entries.removeLast(entries.count - maximumEntryCount)
-        }
         saveHistory()
     }
 
@@ -206,22 +221,16 @@ final class ClipboardHistoryService: ObservableObject {
         return bitmap.representation(using: .jpeg, properties: [.compressionFactor: 0.78])
     }
 
-    private var storageURL: URL? {
-        DynoDataStore.clipboardURL
-    }
-
     private func loadHistory() {
-        guard let url = storageURL,
-              let data = try? Data(contentsOf: url),
+        guard let data = try? Data(contentsOf: storageURL),
               let decoded = try? JSONDecoder().decode([ClipboardEntry].self, from: data) else {
             return
         }
-        entries = Array(decoded.prefix(maximumEntryCount))
+        entries = decoded
     }
 
     private func saveHistory() {
-        guard let url = storageURL,
-              let data = try? JSONEncoder().encode(entries) else { return }
-        try? data.write(to: url, options: .atomic)
+        guard let data = try? JSONEncoder().encode(entries) else { return }
+        try? data.write(to: storageURL, options: .atomic)
     }
 }

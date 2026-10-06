@@ -37,6 +37,12 @@
 		B0000000000000000000001E /* TaskItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0000000000000000000001E /* TaskItem.swift */; };
 		B0000000000000000000001F /* TasksService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0000000000000000000001F /* TasksService.swift */; };
 		B00000000000000000000020 /* TasksTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000020 /* TasksTabView.swift */; };
+		B00000000000000000000021 /* BoxItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000021 /* BoxItem.swift */; };
+		B00000000000000000000022 /* BoxService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000022 /* BoxService.swift */; };
+		B00000000000000000000023 /* BoxTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000023 /* BoxTabView.swift */; };
+		B00000000000000000000024 /* TabScrollGesture.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000024 /* TabScrollGesture.swift */; };
+		B00000000000000000000025 /* AudioActivityService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000025 /* AudioActivityService.swift */; };
+		B00000000000000000000026 /* MissionControlGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000026 /* MissionControlGeometry.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -57,7 +63,7 @@
 		F0000000000000000000000F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F0000000000000000000001B /* AppIcon.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = AppIcon.icns; sourceTree = "<group>"; };
 		F00000000000000000000010 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		F00000000000000000000011 /* DynoIsland.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DynoIsland.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F00000000000000000000011 /* Dyno.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Dyno.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F00000000000000000000012 /* StatusItemController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusItemController.swift; sourceTree = "<group>"; };
 		F00000000000000000000013 /* TimerService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerService.swift; sourceTree = "<group>"; };
 		F00000000000000000000014 /* CounterService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CounterService.swift; sourceTree = "<group>"; };
@@ -72,6 +78,12 @@
 		F0000000000000000000001E /* TaskItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskItem.swift; sourceTree = "<group>"; };
 		F0000000000000000000001F /* TasksService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasksService.swift; sourceTree = "<group>"; };
 		F00000000000000000000020 /* TasksTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasksTabView.swift; sourceTree = "<group>"; };
+		F00000000000000000000021 /* BoxItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoxItem.swift; sourceTree = "<group>"; };
+		F00000000000000000000022 /* BoxService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoxService.swift; sourceTree = "<group>"; };
+		F00000000000000000000023 /* BoxTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoxTabView.swift; sourceTree = "<group>"; };
+		F00000000000000000000024 /* TabScrollGesture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabScrollGesture.swift; sourceTree = "<group>"; };
+		F00000000000000000000025 /* AudioActivityService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioActivityService.swift; sourceTree = "<group>"; };
+		F00000000000000000000026 /* MissionControlGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MissionControlGeometry.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -96,7 +108,7 @@
 		G00000000000000000000002 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				F00000000000000000000011 /* DynoIsland.app */,
+				F00000000000000000000011 /* Dyno.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -131,6 +143,7 @@
 		G00000000000000000000005 /* Models */ = {
 			isa = PBXGroup;
 			children = (
+				F00000000000000000000021 /* BoxItem.swift */,
 				F00000000000000000000004 /* ClipboardEntry.swift */,
 				F00000000000000000000005 /* NowPlayingSnapshot.swift */,
 				F0000000000000000000001E /* TaskItem.swift */,
@@ -141,6 +154,8 @@
 		G00000000000000000000006 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				F00000000000000000000025 /* AudioActivityService.swift */,
+				F00000000000000000000022 /* BoxService.swift */,
 				F00000000000000000000006 /* ClipboardHistoryService.swift */,
 				F00000000000000000000007 /* NowPlayingService.swift */,
 				F00000000000000000000013 /* TimerService.swift */,
@@ -157,6 +172,8 @@
 		G00000000000000000000007 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				F00000000000000000000024 /* TabScrollGesture.swift */,
+				F00000000000000000000023 /* BoxTabView.swift */,
 				F0000000000000000000000A /* IslandRootView.swift */,
 				F0000000000000000000000B /* CompactIslandView.swift */,
 				F0000000000000000000000C /* ExpandedIslandView.swift */,
@@ -180,6 +197,7 @@
 		G00000000000000000000008 /* Window */ = {
 			isa = PBXGroup;
 			children = (
+				F00000000000000000000026 /* MissionControlGeometry.swift */,
 				F00000000000000000000009 /* IslandPanelController.swift */,
 				F00000000000000000000091 /* NotchSpace.swift */,
 			);
@@ -212,8 +230,8 @@
 			dependencies = (
 			);
 			name = DynoIsland;
-			productName = DynoIsland;
-			productReference = F00000000000000000000011 /* DynoIsland.app */;
+			productName = Dyno;
+			productReference = F00000000000000000000011 /* Dyno.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -292,6 +310,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B00000000000000000000026 /* MissionControlGeometry.swift in Sources */,
+				B00000000000000000000025 /* AudioActivityService.swift in Sources */,
+				B00000000000000000000024 /* TabScrollGesture.swift in Sources */,
+				B00000000000000000000023 /* BoxTabView.swift in Sources */,
+				B00000000000000000000022 /* BoxService.swift in Sources */,
+				B00000000000000000000021 /* BoxItem.swift in Sources */,
 				B00000000000000000000001 /* DynoIslandApp.swift in Sources */,
 				B00000000000000000000002 /* AppDelegate.swift in Sources */,
 				B00000000000000000000003 /* AppModel.swift in Sources */,
@@ -370,7 +394,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 6;
 				DEVELOPMENT_TEAM = C3BDPKK398;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = NO;
@@ -380,9 +404,9 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.3.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.dynoisland.app;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_NAME = Dyno;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_STRICT_CONCURRENCY = minimal;
 				SWIFT_VERSION = 5.0;
@@ -396,7 +420,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 6;
 				DEVELOPMENT_TEAM = C3BDPKK398;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = NO;
@@ -406,9 +430,9 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.3.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.dynoisland.app;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_NAME = Dyno;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_STRICT_CONCURRENCY = minimal;
 				SWIFT_VERSION = 5.0;
