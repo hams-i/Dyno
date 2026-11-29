@@ -31,7 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         statusItemController = StatusItemController(model: model)
 
-        let isRendering = arguments.contains { $0.hasPrefix("--snapshot=") || $0.hasPrefix("--verify-features=") || $0 == "--verify-audio" }
+        let isRendering = arguments.contains { $0.hasPrefix("--snapshot=") || $0.hasPrefix("--verify-features=") }
         if isRendering {
             model.clipboard.start(monitoring: false)
         } else {
@@ -39,24 +39,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
 #if DEBUG
-        if arguments.contains("--verify-audio") {
-            Task { @MainActor in
-                model.audioActivity.start()
-                try? await Task.sleep(for: .milliseconds(500))
-                let sound = NSSound(contentsOfFile: "/System/Library/Sounds/Glass.aiff", byReference: true)
-                sound?.volume = 0.12
-                sound?.play()
-                var duringSound = false
-                for _ in 0..<30 {
-                    try? await Task.sleep(for: .milliseconds(20))
-                    duringSound = duringSound || model.audioActivity.isAudible
-                }
-                sound?.stop()
-                try? await Task.sleep(for: .milliseconds(400))
-                print("AUDIO: tapAvailable=\(model.audioActivity.isMonitoringAvailable), capturedPeak=\(model.audioActivity.debugPeak), outputMuted=\(model.audioActivity.debugOutputMuted), outputVolume=\(model.audioActivity.debugOutputVolume), audibleDuringTone=\(duringSound), audibleAfterTone=\(model.audioActivity.isAudible)")
-                NSApplication.shared.terminate(nil)
-            }
-        }
         if let argument = arguments.first(where: { $0.hasPrefix("--verify-features=") }) {
             let directory = URL(fileURLWithPath: String(argument.dropFirst("--verify-features=".count)), isDirectory: true)
             Task { @MainActor in

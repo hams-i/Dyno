@@ -21,7 +21,7 @@ A macOS Dynamic Island–style companion that lives in the notch: Now Playing, c
 - **Timer & Counter** — dock to the island with play/pause or +1; expand again with the chevron
 - **Hide / Show** — centered shrink and reveal animations from Timer/Counter or the menu bar
 - **Liquid tabs** — horizontal two-finger swipes between pages; vertical scroll locks its axis through momentum
-- **Audible waveform** — follows actual system audio and stops on mute or silence; requires macOS system audio access
+- **Playback indicator** — animates when Now Playing reports active playback
 - **Notch-locked panel** — stays centered across Spaces; follows Mission Control upward in proportion to its transition
 - **Launch at login** and bilingual UI (English / Turkish)
 
@@ -123,7 +123,7 @@ Mac çentiğinde yaşayan Dynamic Island tarzı bir yardımcı: Şimdi Çalıyor
 - **Zamanlayıcı & Sayaç** — yukarı ok ile adaya sabitle; play/pause veya +1; aşağı ok ile yeniden genişlet
 - **Gizle / Göster** — Zamanlayıcı/Sayaç veya menüden, merkeze küçülme ve yeniden büyüme animasyonu
 - **Liquid sekmeler** — yatay iki parmak hareketiyle sayfa kaydırma; dikey scroll boyunca eksen kilidi
-- **Ses dalgası** — gerçek sistem sesiyle hareket eder; mute ve sessizlikte durur, macOS sistem sesi izni gerekir
+- **Oynatma göstergesi** — Şimdi Çalıyor oynatma bildirirken hareket eder
 - **Çentiğe kilitli panel** — Spaces geçişlerinde merkezde kalır; Mission Control ile orantılı yukarı kayar
 - **Sistem açılışında başlat** ve iki dilli arayüz (Türkçe / İngilizce)
 

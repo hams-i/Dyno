@@ -59,11 +59,15 @@ enum L10n {
         t("Pano geçmişini temizle", "Clear clipboard history")
     }
     static var copyToClipboard: String { t("Panoya kopyala", "Copy to clipboard") }
+    static var copiedToClipboard: String { t("Kopyalandı", "Copied") }
     static var clipboardEnlarge: String { t("Panoyu 300 px büyüt", "Enlarge clipboard by 300 px") }
     static var clipboardShrink: String { t("Panoyu küçült", "Shrink clipboard") }
     static var enlargeTab: String { t("300 px büyüt", "Enlarge by 300 px") }
     static var shrinkTab: String { t("Küçült", "Shrink") }
     static var clipboardPinned: String { t("Sabitlenenler", "Pinned") }
+    static var clipboardSearch: String { t("Panoda ara", "Search clipboard") }
+    static var clipboardClearSearch: String { t("Aramayı temizle", "Clear search") }
+    static var clipboardNoResults: String { t("Aramana uyan öğe yok", "No matching items") }
     static var clipboardPin: String { t("Sabitle", "Pin item") }
     static var clipboardUnpin: String { t("Sabitlemeyi kaldır", "Unpin item") }
     static var clipboardDelete: String { t("Geçmişten sil", "Delete from history") }

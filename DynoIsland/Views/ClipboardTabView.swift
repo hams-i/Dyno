@@ -2,7 +2,13 @@ import SwiftUI
 
 struct ClipboardTabView: View {
     @ObservedObject var service: ClipboardHistoryService
+    let isActive: Bool
+    var pageOffset: CGFloat = 0
     @ObservedObject private var prefs = PreferencesStore.shared
+    @State private var query = ""
+    @FocusState private var isSearchFocused: Bool
+
+    private var locale: Locale { Locale(identifier: L10n.isTurkish ? "tr_TR" : "en_US") }
 
     private let columns = [
         GridItem(.flexible(minimum: 0), spacing: 10, alignment: .top),
@@ -11,31 +17,96 @@ struct ClipboardTabView: View {
     ]
 
     var body: some View {
-        Group {
-            if service.entries.isEmpty {
-                emptyState
-            } else {
-                ScrollView(.vertical, showsIndicators: true) {
-                    VStack(alignment: .leading, spacing: 12) {
-                        if !service.pinnedEntries.isEmpty {
-                            Text(L10n.clipboardPinned)
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(.white.opacity(0.6))
-                            cards(service.pinnedEntries)
+        let sections = service.sections(matching: query, locale: locale)
+
+        GeometryReader { viewport in
+            ScrollView(.vertical, showsIndicators: true) {
+                LazyVStack(alignment: .leading, spacing: 10) {
+                    searchField
+
+                    if !sections.pinned.isEmpty {
+                        Text(L10n.clipboardPinned)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.7))
+                            .accessibilityAddTraits(.isHeader)
+                        cards(sections.pinned)
+                        if !sections.unpinned.isEmpty {
                             Divider().overlay(.white.opacity(0.12))
                         }
-                        cards(service.unpinnedEntries)
                     }
-                    .padding(.bottom, 2)
+
+                    ForEach(sections.unpinned) { day in
+                        Text(dateLabel(day.date))
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.7))
+                            .accessibilityAddTraits(.isHeader)
+                        cards(day.entries)
+                    }
+
+                    if service.entries.isEmpty {
+                        emptyState.frame(minHeight: max(0, viewport.size.height - 44))
+                    } else if sections.pinned.isEmpty && sections.unpinned.isEmpty {
+                        Text(L10n.clipboardNoResults)
+                            .font(.system(size: 12))
+                            .foregroundStyle(.white.opacity(0.65))
+                            .frame(maxWidth: .infinity, minHeight: max(0, viewport.size.height - 44))
+                    }
                 }
-                .scrollIndicators(.visible, axes: .vertical)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .clipped()
+                .padding(.bottom, 2)
+                // Keep the native scroll viewport fixed while the page slides underneath it.
+                .offset(x: pageOffset)
             }
+            .scrollContentBackground(.hidden)
+            .scrollIndicators(.visible, axes: .vertical)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .clipped()
         .id(prefs.preferences.languageCode)
+        .onChange(of: isActive) { _, active in
+            if !active { isSearchFocused = false }
+        }
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 7) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.white.opacity(0.5))
+                .accessibilityHidden(true)
+            ZStack(alignment: .leading) {
+                if query.isEmpty {
+                    Text(L10n.clipboardSearch)
+                        .foregroundStyle(.white.opacity(0.68))
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+                TextField("", text: $query)
+                    .textFieldStyle(.plain)
+                    .foregroundColor(.white)
+                    .focused($isSearchFocused)
+                    .accessibilityLabel(L10n.clipboardSearch)
+            }
+            if !query.isEmpty {
+                Button { query = "" } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.white.opacity(0.6))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L10n.clipboardClearSearch)
+            }
+        }
+        .environment(\.colorScheme, .dark)
+        .font(.system(size: 13))
+        .padding(.horizontal, 9)
+        .frame(height: 32)
+        .background(.white.opacity(0.11), in: RoundedRectangle(cornerRadius: 7))
+    }
+
+    private func dateLabel(_ date: Date) -> String {
+        let format = Date.FormatStyle().day().month(.wide).locale(locale)
+        if Calendar.current.isDate(date, equalTo: .now, toGranularity: .year) {
+            return date.formatted(format)
+        }
+        return date.formatted(format.year())
     }
 
     private func cards(_ entries: [ClipboardEntry]) -> some View {
@@ -89,7 +160,7 @@ private struct ClipboardCard: View {
                     .opacity(isCopied ? 0.18 : 1)
 
                 if isCopied {
-                    Text("Kopyalandı")
+                    Text(L10n.copiedToClipboard)
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(.white.opacity(0.9))
                 }

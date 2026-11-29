@@ -270,7 +270,6 @@ struct IslandRootView: View {
                 if progress < 0.4 {
                     IslandAccentLayer(
                         media: model.nowPlaying,
-                        audio: model.audioActivity,
                         panelSize: panelSize,
                         progress: progress
                     )

@@ -14,6 +14,8 @@ private final class IslandPanel: NSPanel {
 
 /// NSHostingView'un pencere boyutuna / Auto Layout'a geri beslenmesini keser.
 private final class SolidHitHostingView<Content: View>: NSHostingView<Content> {
+    weak var dropModel: AppModel?
+
     override var intrinsicContentSize: NSSize { bounds.size }
 
     override func invalidateIntrinsicContentSize() {}
@@ -26,6 +28,37 @@ private final class SolidHitHostingView<Content: View>: NSHostingView<Content> {
     }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        guard let model = dropModel, model.isIslandVisible, sender.draggingSourceOperationMask.contains(.copy),
+              BoxService.canReceive(sender.draggingPasteboard),
+              sender.draggingDestinationWindow !== (sender.draggingSource as? NSView)?.window else { return [] }
+        model.isBoxDropTargeted = true
+        model.revealBoxForDrop()
+        return .copy
+    }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        dropModel?.isBoxDropTargeted == true && sender.draggingSourceOperationMask.contains(.copy) ? .copy : []
+    }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        dropModel?.isBoxDropTargeted = false
+    }
+
+    override func draggingEnded(_ sender: NSDraggingInfo) {
+        dropModel?.isBoxDropTargeted = false
+    }
+
+    override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        draggingUpdated(sender) == .copy
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        guard let model = dropModel, model.isBoxDropTargeted else { return false }
+        defer { model.isBoxDropTargeted = false }
+        return model.box.receive(sender)
+    }
 }
 
 /// CADisplayLink @objc hedefi ister; controller NSObject değil.
@@ -65,7 +98,7 @@ final class IslandPanelController {
     private var screenObserver: NSObjectProtocol?
     private var spaceObserver: NSObjectProtocol?
     private var resignActiveObserver: NSObjectProtocol?
-    private var localMouseMonitor: Any?
+    private var localEventMonitor: Any?
     private var globalMouseMonitor: Any?
     private var hoverPollTimer: Timer?
     private var keepFrontTimer: Timer?
@@ -133,8 +166,8 @@ final class IslandPanelController {
         if let resignActiveObserver {
             NotificationCenter.default.removeObserver(resignActiveObserver)
         }
-        if let localMouseMonitor {
-            NSEvent.removeMonitor(localMouseMonitor)
+        if let localEventMonitor {
+            NSEvent.removeMonitor(localEventMonitor)
         }
         if let globalMouseMonitor {
             NSEvent.removeMonitor(globalMouseMonitor)
@@ -272,6 +305,8 @@ final class IslandPanelController {
 
         let rootView = IslandRootView(model: model)
         let hosting = SolidHitHostingView(rootView: rootView)
+        hosting.dropModel = model
+        hosting.registerForDraggedTypes(BoxService.nativeDropTypes)
         hosting.sizingOptions = []
         hosting.translatesAutoresizingMaskIntoConstraints = true
         hosting.autoresizingMask = [.width, .height]
@@ -445,10 +480,19 @@ final class IslandPanelController {
             missionControlTimer = mc
         }
 
-        localMouseMonitor = NSEvent.addLocalMonitorForEvents(
-            matching: [.mouseMoved, .leftMouseDragged, .leftMouseDown]
+        localEventMonitor = NSEvent.addLocalMonitorForEvents(
+            matching: [.mouseMoved, .leftMouseDragged, .leftMouseDown, .keyDown]
         ) { [weak self] event in
             guard let self else { return event }
+            if event.type == .keyDown {
+                let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+                if event.window === self.panel, self.model.isExpanded, self.model.selectedTab == .box,
+                   modifiers == .command, event.charactersIgnoringModifiers?.lowercased() == "c",
+                   self.model.box.copySelection() {
+                    return nil
+                }
+                return event
+            }
             if event.type == .leftMouseDown {
                 // Menü çubuğu/çentik bölgesinde SwiftUI tıklama almaz; AppKit’ten yönlendir.
                 if self.handleCompactControlClick(at: NSEvent.mouseLocation) {
@@ -544,7 +588,7 @@ final class IslandPanelController {
     }
 
     private func makeInteractive() {
-        guard model.isIslandVisible, visibilityTransition == nil else { return }
+        guard model.isIslandVisible, visibilityTransition == nil, !model.isBoxDropTargeted else { return }
         if !NSApp.isActive {
             NSApp.activate(ignoringOtherApps: true)
         }

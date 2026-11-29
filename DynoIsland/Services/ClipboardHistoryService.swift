@@ -4,20 +4,57 @@ import UniformTypeIdentifiers
 
 @MainActor
 final class ClipboardHistoryService: ObservableObject {
-    @Published private(set) var entries: [ClipboardEntry] = []
+    struct HistoryDay: Identifiable {
+        let date: Date
+        let entries: [ClipboardEntry]
+        var id: Date { date }
+    }
+
+    struct Sections {
+        let pinned: [ClipboardEntry]
+        let unpinned: [HistoryDay]
+    }
+
+    @Published private(set) var entries: [ClipboardEntry] = [] {
+        didSet { cachedSections = nil }
+    }
     @Published private(set) var recentlyCopiedID: UUID?
     @Published var isMonitoring = true
 
+    private static let storageQueue = DispatchQueue(label: "Dyno.ClipboardHistory", qos: .utility)
     private let pasteboard: NSPasteboard
     private let storageURL: URL
     private var timer: Timer?
     private var lastChangeCount = 0
     private var feedbackWorkItem: DispatchWorkItem?
+    private var pendingSave: DispatchWorkItem?
+    private var cachedSections: (query: String, calendar: Calendar, locale: Locale, sections: Sections)?
 
     var pinnedEntries: [ClipboardEntry] {
         entries.filter(\.isPinned).sorted { ($0.pinnedAt ?? .distantPast) > ($1.pinnedAt ?? .distantPast) }
     }
     var unpinnedEntries: [ClipboardEntry] { entries.filter { !$0.isPinned } }
+
+    func sections(matching search: String, calendar: Calendar = .current, locale: Locale = .current) -> Sections {
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let cachedSections, cachedSections.query == query, cachedSections.calendar == calendar,
+           cachedSections.locale == locale {
+            return cachedSections.sections
+        }
+        func matches(_ entry: ClipboardEntry) -> Bool {
+            query.isEmpty || (entry.text ?? entry.title).range(
+                of: query, options: [.caseInsensitive, .diacriticInsensitive], locale: locale
+            ) != nil
+        }
+
+        let days = Dictionary(grouping: unpinnedEntries.filter(matches)) { entry in
+            calendar.startOfDay(for: entry.createdAt)
+        }
+        let history = days.map { HistoryDay(date: $0.key, entries: $0.value) }.sorted { $0.date > $1.date }
+        let sections = Sections(pinned: pinnedEntries.filter(matches), unpinned: history)
+        cachedSections = (query, calendar, locale, sections)
+        return sections
+    }
 
     func togglePinned(_ entry: ClipboardEntry) {
         guard let index = entries.firstIndex(where: { $0.id == entry.id }) else { return }
@@ -51,7 +88,7 @@ final class ClipboardHistoryService: ObservableObject {
         timer?.invalidate()
         timer = nil
         feedbackWorkItem?.cancel()
-        saveHistory()
+        pendingSave?.wait()
     }
 
     func copy(_ entry: ClipboardEntry) {
@@ -173,8 +210,12 @@ final class ClipboardHistoryService: ObservableObject {
     }
 
     private func add(_ entry: ClipboardEntry) {
-        if entries.contains(where: { $0.isPinned && $0.contentSignature == entry.contentSignature }) { return }
-        entries.removeAll { $0.contentSignature == entry.contentSignature }
+        let signature = entry.contentSignature
+        func matches(_ existing: ClipboardEntry) -> Bool {
+            existing.kind == entry.kind && existing.contentSignature == signature
+        }
+        if entries.contains(where: { $0.isPinned && matches($0) }) { return }
+        entries.removeAll(where: matches)
         entries.insert(entry, at: 0)
 
         saveHistory()
@@ -222,7 +263,8 @@ final class ClipboardHistoryService: ObservableObject {
     }
 
     private func loadHistory() {
-        guard let data = try? Data(contentsOf: storageURL),
+        let data = Self.storageQueue.sync { try? Data(contentsOf: storageURL) }
+        guard let data,
               let decoded = try? JSONDecoder().decode([ClipboardEntry].self, from: data) else {
             return
         }
@@ -230,7 +272,12 @@ final class ClipboardHistoryService: ObservableObject {
     }
 
     private func saveHistory() {
-        guard let data = try? JSONEncoder().encode(entries) else { return }
-        try? data.write(to: storageURL, options: .atomic)
+        pendingSave?.cancel()
+        let save = DispatchWorkItem { [entries, storageURL] in
+            guard let data = try? JSONEncoder().encode(entries) else { return }
+            try? data.write(to: storageURL, options: .atomic)
+        }
+        pendingSave = save
+        Self.storageQueue.async(execute: save)
     }
 }

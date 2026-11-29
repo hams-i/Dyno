@@ -1,6 +1,5 @@
 import AppKit
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct ExpandedIslandView: View {
     @EnvironmentObject private var model: AppModel
@@ -75,24 +74,28 @@ struct ExpandedIslandView: View {
     private var tabPages: some View {
         GeometryReader { proxy in
             let width = max(proxy.size.width, 1)
-
-            HStack(spacing: 0) {
+            ZStack(alignment: .topLeading) {
                 ForEach(IslandTab.allCases) { tab in
-                    page(for: tab)
+                    let isSelected = model.selectedTab == tab
+                    let offset = CGFloat(tab.pageIndex) * width + model.pageScroll
+                    page(for: tab, offset: offset)
                         .frame(width: width, height: proxy.size.height, alignment: .top)
-                        // Yalnızca görünen sekme morph hedeflerini bildirir.
-                        .environment(\.morphRecording, model.selectedTab == tab)
+                        .environment(\.morphRecording, isSelected)
+                        .allowsHitTesting(isSelected)
+                        .accessibilityHidden(!isSelected)
                 }
             }
-            // Kayma tek bir yayınlanmış değerden okunur; morph öğeleri de aynı
-            // değeri izlediği için sayfalarıyla birebir birlikte hareket eder.
-            .offset(x: model.pageScroll)
             .frame(width: width, height: proxy.size.height, alignment: .leading)
             .onAppear { adoptPageWidth(width) }
             .onChange(of: width) { _, newValue in adoptPageWidth(newValue) }
             // Sekme dışarıdan da değişebilir (menü, adaya küçültme).
-            .onChange(of: model.selectedTab) { _, _ in
-                withAnimation(tabSpring) { syncPageScroll() }
+            .onChange(of: model.selectedTab) { _, tab in
+                if tab == .box, model.isBoxDropTargeted {
+                    dragTranslation = 0
+                    syncPageScroll()
+                } else {
+                    withAnimation(tabSpring) { syncPageScroll() }
+                }
             }
             .background {
                 HorizontalTabSwipeCatcher(
@@ -151,20 +154,27 @@ struct ExpandedIslandView: View {
     }
 
     @ViewBuilder
-    private func page(for tab: IslandTab) -> some View {
+    private func page(for tab: IslandTab, offset: CGFloat) -> some View {
         switch tab {
         case .media:
             MediaTabView(service: model.nowPlaying)
+                .offset(x: offset)
         case .clipboard:
-            ClipboardTabView(service: model.clipboard)
+            ClipboardTabView(service: model.clipboard, isActive: model.selectedTab == .clipboard && model.isExpanded,
+                             pageOffset: offset)
         case .box:
-            BoxTabView(service: model.box)
+            BoxTabView(service: model.box, isTargeted: model.isBoxDropTargeted,
+                       isActive: model.selectedTab == .box && isInteractive && model.showsExpandedContent,
+                       pageOffset: offset)
         case .tasks:
             TasksTabView(service: model.tasks)
+                .offset(x: offset)
         case .timer:
             TimerTabView(service: model.timer)
+                .offset(x: offset)
         case .counter:
             CounterTabView(service: model.counter)
+                .offset(x: offset)
         }
     }
 
@@ -199,11 +209,6 @@ struct ExpandedIslandView: View {
                     }
                     .buttonStyle(.plain)
                     .help(tab.title)
-                    .onDrop(of: BoxService.dropTypes, isTargeted: nil) { providers in
-                        guard tab == .box else { return false }
-                        selectTab(.box)
-                        return model.box.receive(providers)
-                    }
                     .background {
                         GeometryReader { proxy in
                             Color.clear.preference(

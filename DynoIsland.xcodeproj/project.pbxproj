@@ -41,7 +41,6 @@
 		B00000000000000000000022 /* BoxService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000022 /* BoxService.swift */; };
 		B00000000000000000000023 /* BoxTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000023 /* BoxTabView.swift */; };
 		B00000000000000000000024 /* TabScrollGesture.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000024 /* TabScrollGesture.swift */; };
-		B00000000000000000000025 /* AudioActivityService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000025 /* AudioActivityService.swift */; };
 		B00000000000000000000026 /* MissionControlGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000026 /* MissionControlGeometry.swift */; };
 /* End PBXBuildFile section */
 
@@ -82,7 +81,6 @@
 		F00000000000000000000022 /* BoxService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoxService.swift; sourceTree = "<group>"; };
 		F00000000000000000000023 /* BoxTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoxTabView.swift; sourceTree = "<group>"; };
 		F00000000000000000000024 /* TabScrollGesture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabScrollGesture.swift; sourceTree = "<group>"; };
-		F00000000000000000000025 /* AudioActivityService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioActivityService.swift; sourceTree = "<group>"; };
 		F00000000000000000000026 /* MissionControlGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MissionControlGeometry.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -154,7 +152,6 @@
 		G00000000000000000000006 /* Services */ = {
 			isa = PBXGroup;
 			children = (
-				F00000000000000000000025 /* AudioActivityService.swift */,
 				F00000000000000000000022 /* BoxService.swift */,
 				F00000000000000000000006 /* ClipboardHistoryService.swift */,
 				F00000000000000000000007 /* NowPlayingService.swift */,
@@ -311,7 +308,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				B00000000000000000000026 /* MissionControlGeometry.swift in Sources */,
-				B00000000000000000000025 /* AudioActivityService.swift in Sources */,
 				B00000000000000000000024 /* TabScrollGesture.swift in Sources */,
 				B00000000000000000000023 /* BoxTabView.swift in Sources */,
 				B00000000000000000000022 /* BoxService.swift in Sources */,

@@ -68,6 +68,7 @@ final class AppModel: ObservableObject {
         -CGFloat(tab.pageIndex) * pageWidth
     }
     @Published var isPinned = false
+    @Published var isBoxDropTargeted = false
     @Published private(set) var isIslandVisible = true
     @Published private(set) var isTabEnlarged = false
     @Published var selectedTab: IslandTab = .media {
@@ -140,7 +141,6 @@ final class AppModel: ObservableObject {
     }
 
     let nowPlaying = NowPlayingService()
-    let audioActivity = AudioActivityService()
     let clipboard = ClipboardHistoryService()
     let box = BoxService()
     let tasks = TasksService()
@@ -154,7 +154,6 @@ final class AppModel: ObservableObject {
 
     func startServices() {
         nowPlaying.start()
-        audioActivity.start()
         clipboard.start()
     }
 
@@ -162,7 +161,6 @@ final class AppModel: ObservableObject {
         hoverExpansion?.cancel()
         hoverCollapse?.cancel()
         nowPlaying.stop()
-        audioActivity.stop()
         clipboard.stop()
         timer.stop()
     }
@@ -226,6 +224,12 @@ final class AppModel: ObservableObject {
         hoverCollapse = nil
         isPointerInside = true
         setExpanded(true)
+    }
+
+    func revealBoxForDrop() {
+        guard isIslandVisible else { return }
+        if selectedTab != .box { selectedTab = .box }
+        if !isExpanded { expandImmediately() }
     }
 
     /// Yukarı ok: Timer/Sayaç’ı adaya kilitle; hover kapalı, aşağı ok açık.

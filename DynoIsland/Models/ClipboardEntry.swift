@@ -1,8 +1,8 @@
 import AppKit
 import Foundation
 
-struct ClipboardEntry: Identifiable, Codable, Equatable {
-    enum Kind: String, Codable {
+struct ClipboardEntry: Identifiable, Codable, Equatable, Sendable {
+    enum Kind: String, Codable, Sendable {
         case text
         case link
         case image

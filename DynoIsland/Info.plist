@@ -32,8 +32,6 @@
 	<true/>
 	<key>NSHighResolutionCapable</key>
 	<true/>
-	<key>NSAudioCaptureUsageDescription</key>
-	<string>Ses dalgasını yalnızca duyulan ses olduğunda göstermek için sistem sesinin seviyesini ölçer. Ses kaydedilmez.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>
